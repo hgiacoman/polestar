@@ -234,7 +234,8 @@ emit(Polestar.Get("groupFinder.helloMsg"))
 row:GetScript("OnClick")(row, "RightButton")
 emit(Polestar.Get("groupFinder.helloMsg"))
 `);
-	assert.equal(kinds.text, 5);
+	// 6: this local build adds the Players here message (Here.lua).
+	assert.equal(kinds.text, 6);
 	assert.equal(kinds.cards, 1);
 	assert.equal(savedText, 'Yo {quests}!');
 	assert.equal(back, "Hi all! I'm on {progress}.");

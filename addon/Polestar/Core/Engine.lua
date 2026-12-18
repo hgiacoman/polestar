@@ -20395,6 +20395,23 @@ function Own.hereDetour(c, px, py, gx, gy, d)
 	return extra > 0 and extra * Own.HERE_WINDING / Own.HERE_SPEED or 0
 end
 
+-- Seconds of extra walking a stop at world point gx, gy costs on the way to
+-- where the player is headed, counted as a hand-in's (Own.hereDetour; headed
+-- nowhere, or to another continent: there and back). For the other-tab card
+-- (UI/OtherTab.lua, guideWindow.otherTabDetour).
+function Engine.DetourSeconds(c, px, py, gx, gy)
+	if not (c and px and py and gx and gy) then return nil end
+	return Own.hereDetour(c, px, py, gx, gy, ((gx - px) ^ 2 + (gy - py) ^ 2) ^ 0.5)
+end
+
+-- Seconds of walking d yards, counted as a hand-in's detour (winding paths,
+-- running speed). For the other-tab card's "N s away" while the route planner
+-- has no answer (UI/OtherTab.lua; this local build).
+function Engine.WalkSeconds(d)
+	if not d then return nil end
+	return d * Own.HERE_WINDING / Own.HERE_SPEED
+end
+
 -- Whether the player rests in a town (an inn's or a city's rest area).
 function Own.hereResting()
 	return IsResting ~= nil and Compat().Readable(IsResting()) == true
@@ -20989,6 +21006,18 @@ function Engine.AimWhileHere(i)
 	aim, cur.since = cur.goal, GetTime()
 	evaluate()
 	return true
+end
+
+-- The While you're here line the arrow leads to (Engine.AimWhileHere), while
+-- it still shows: its view (Own.hereViewOf: quest, ...) and its goal; nil
+-- otherwise. For the group finder's picked suggestion (GroupFinder/Step.lua).
+function Engine.AimedWhileHere()
+	if not (aim and Own.hereVisible()) then return nil end
+	for i = 1, Own.hereOnN do
+		local e = Own.hereOn[i]
+		if e.goal == aim then return Own.hereViewOf(e), e.goal end
+	end
+	return nil
 end
 
 -- Where the player stands ({ map, x, y }) when line e is here by its mob or NPC

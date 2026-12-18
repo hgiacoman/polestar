@@ -27,6 +27,12 @@ end
 
 local function boxOff() return ns.Get(key("partyBox")) == false end
 
+-- Settings this local build adds, not in the official Polestar: an orange bolt before the name and a line at
+-- the end of the help (as Polestar_Options/UI/Looks/GuideWindow.lua marks its own).
+local MINE_ICON = "|TInterface\\AddOns\\Polestar\\Media\\UI\\bolt:14:14:0:0:32:32:0:32:0:32:255:140:26|t "
+local function mine(label) return MINE_ICON .. label end
+local function mineHelp(help) return help .. "\n\n" .. L["Added by your own Polestar build: not in the official Polestar."] end
+
 ---------------------------------------------------------------------------
 -- General
 ---------------------------------------------------------------------------
@@ -41,6 +47,8 @@ register({ group = "guiding", order = 51, tab = GENERAL, section = L["Group Find
 		toggle("autoReply", L["Let others find me when they search"], L["When another player searches for a quest on your current step.\n\nOn: the finder answers them with a hidden whisper (name, level, class, language, group size and shared quests with progress counts, never your position), without a click, so you appear on their list.\nOff: you only meet the players who search at the same time as you.\n\nDefault: on."]),
 		toggle("shareCoords", L["Show others my distance"], L["Your position on the map, never on the finder's channel (that channel is public: anyone can join it and read what is said there), but whispered to any player who says they are on a quest of your search. Anyone can say so.\n\nOn: those players see how far you are (e.g. 32 yd).\nOff: they only see whether you are in the same zone.\n\nDefault: off."]),
 		toggle("openNear", L["Open the finder near my quest"], L["When Polestar's arrow brings you close to an objective of a kill, named, loot or group quest.\n\nOn: the panel opens (once per step), so Find a group is one click away. Nothing is sent.\nOff: you open the panel yourself.\n\nDefault: off."]),
+		toggle("pickedSuggestion", mine(L["Also for a suggestion I pick (group quests)"]), mineHelp(L["When you click a While you're here suggestion whose quest wants a group (an elite, a group quest, a dungeon) and Polestar's arrow brings you close to it.\n\nOn: the panel opens as it does for your current step, and Find a group searches that quest too. Nothing is sent until you click.\nOff: only your current step's quests count.\n\nDefault: on."]),
+			{ disabled = function() return not ns.Get(key("openNear")) end, search = "group finder, lfg, party, while you're here, suggestion, elite, picked, open near" }),
 		toggle("autoRetry", L["Keep searching until someone is found"], L["After your click on Find a group, while nobody is found.\n\nOn: the search is asked again every 10 s, for up to 5 minutes, until someone is found. Stop ends it.\nOff: it is asked once; with nobody found after 10 s, the search is over.\n\nDefault: off."]),
 		{ kind = "binding", action = "POLESTAR_GF_SEARCH", label = L["Find a group"], help = L["Starts the search for the quest on your current step."] },
 		{ kind = "binding", action = "POLESTAR_GF_PANEL", label = L["Group Finder panel"], help = L["Opens or closes the group finder's panel."] },
@@ -172,6 +180,12 @@ local MESSAGES_LIST = {
 	{ section = L["Ask to join"], on = "askOn", text = "askMsg",
 		label = L["Whisper when I ask to join"], textLabel = L["Ask to join message"],
 		help = L["On: clicking Ask whispers the message to a player already in a group, asking them to invite you.\nOff: Ask sends nothing.\n\nDefault: on."] },
+	-- This local build's Players here window (Polestar/GroupFinder/Here.lua): bolt-marked.
+	{ section = mine(L["Players here"]), on = "hereOn", text = "hereMsg", mine = true,
+		label = mine(L["Whisper when I click Ask"]), textLabel = mine(L["Players here message"]),
+		help = mineHelp(L["The Players here window (the search icon in the finder's title bar) lists the players in your zone at your level, from the game's Group Finder and /who.\n\nOn: clicking Ask on a player whispers the message once.\nOff: Ask sends nothing.\n\n{zone} in the text: the zone you are in.\n\nDefault: on."]),
+		extra = toggle("hereAutoInvite", mine(L["Invite when they answer yes"]), mineHelp(L["After your Ask, for 5 minutes.\n\nOn: when the player answers yes (yes, sure, ok, inv, sí, claro, oui, ja...), the finder invites them.\nOff: you invite them yourself.\n\nDefault: on."]),
+			{ disabled = boxOff, search = "players here, who, ask, invite, yes, auto invite" }) },
 }
 
 for _, m in ipairs(MESSAGES_LIST) do
@@ -186,6 +200,7 @@ for _, m in ipairs(MESSAGES_LIST) do
 			help = L["The channel the line goes to."],
 			choices = { { value = "GENERAL", label = L["General (zone)"] }, { value = "LFG", label = L["Looking for group"] }, { value = "SAY", label = L["Say"] }, { value = "YELL", label = L["Yell"] } } }
 	end
-	controls[#controls + 1] = { kind = "text", key = key(m.text), label = m.textLabel, help = VARS, tip = preview, disabled = grey, search = "message, text" }
+	controls[#controls + 1] = { kind = "text", key = key(m.text), label = m.textLabel, help = m.mine and mineHelp(VARS .. "\n" .. L["{zone}: the zone you are in."]) or VARS, tip = preview, disabled = grey, search = "message, text" }
+	if m.extra then controls[#controls + 1] = m.extra end
 	register({ tab = MESSAGES, section = m.section, controls = controls })
 end

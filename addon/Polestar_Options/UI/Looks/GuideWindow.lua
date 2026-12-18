@@ -38,6 +38,14 @@ local function signedPx(v)
 	return (p > 0 and "+" or "") .. string.format(L["%d px"], p)
 end
 local function times(v) return string.format("%.2gx", v) end
+
+-- Settings this local build adds, not in the official Polestar: an orange bolt
+-- before the name (an inline texture, so the name keeps its own colour and
+-- still dims with its parent) and a line at the end of the help. Wrap every
+-- such setting's label and help, and the title of a section of its own.
+local MINE_ICON = "|TInterface\\AddOns\\Polestar\\Media\\UI\\bolt:14:14:0:0:32:32:0:32:0:32:255:140:26|t "
+local function mine(label) return MINE_ICON .. label end
+local function mineHelp(help) return help .. "\n\n" .. L["Added by your own Polestar build: not in the official Polestar."] end
 -- The height (a share of the screen) with its pixels beside it (ui.heightMode, #1067):
 -- the screen's own pixels (GetPhysicalScreenSize), whatever the UI scale.
 local function screenPx() return UIParent:GetHeight() * Theme.PixelsPerUnit(UIParent) end
@@ -361,7 +369,7 @@ function UI.GuideWindowScene(band)
 			["ui.barsBottom"] = { P.strip, nav }, ["guideWindow.stepAnim"] = moving, ["guideWindow.animSpeed"] = moving,
 			-- A goal done shuts into the done line.
 			["guideWindow.foldAnim"] = { G.lines[1] or person }, ["guideWindow.foldDone"] = { G.lines[1] or person }, ["guideWindow.leftOut"] = { G.lines[1] or person },
-			["guideWindow.tabs"] = { P.strip }, ["guideWindow.otherTabNear"] = window, ["guideWindow.tabStyle"] = styled,
+			["guideWindow.tabs"] = { P.strip }, ["guideWindow.otherTabNear"] = window, ["guideWindow.otherTabRange"] = window, ["guideWindow.otherTabDetour"] = window, ["guideWindow.otherTabWayRoute"] = window, ["guideWindow.otherTabSameZone"] = window, ["guideWindow.otherTabTrip"] = window, ["guideWindow.tabStyle"] = styled,
 			["guideWindow.tabHeight"] = { P.strip }, ["guideWindow.navHeight"] = { nav },
 			["guideWindow.barTextSize"] = bars, ["guideWindow.stepCount"] = { nav.Steps }, ["guideWindow.guideTitle"] = { nav.Title },
 			["guideWindow.skipButton"] = { nav.Skip }, ["guideWindow.reportButton"] = { nav.Report }, ["guideWindow.allStepsButton"] = { nav.AllSteps },
@@ -690,9 +698,6 @@ local SPECS = {
 				{ kind = "slider", key = "guideWindow.tabHeight", label = L["Tab height"], min = 0.7, max = 1.6, step = 0.05, format = percent, new = NEW,
 					help = L["How tall the tab bar is."], search = "tab height, taller, shorter, header, size, tabs" },
 			} },
-		{ kind = "toggle", key = "guideWindow.otherTabNear", label = L["Other tab nearby"], new = "0.4.3",
-			help = L["When another open tab's next step is close, a card above the step names that tab. Click it to switch."],
-			search = "other tab, nearby, close, switch tab, tabs, alert, card" },
 		{ kind = "dropdown", key = "guideWindow.tabStyle", label = L["Tab style"], new = "0.4.0", disabled = offKey("tabs"),
 			help = L["How the tabs of the open guides show: a strip above the step bar, a menu on the guide's title, small tabs on the window's top edge, or a column down its left side. Default follows the layout."],
 			search = "tab style, tabs, switcher, dropdown, edge tabs, side strip, vertical tabs, title menu, default",
@@ -751,6 +756,34 @@ local SPECS = {
 			help = L["A Hand in button in the step bar. Off, the guide menu has it."], search = "hand in, turn in, finished quests, button, header, menu" },
 		{ kind = "toggle", key = "guideWindow.chooseGuideButton", label = L["Choose guide"], new = HEADER_NEW,
 			help = L["A Choose guide button in the step bar. Off, the guide menu has it."], search = "choose guide, guide picker, button, header, menu" },
+	} },
+	-- Other open tabs' steps: close by, on the way, in your zone or on a long trip (UI/OtherTab.lua), a section
+	-- of its own so its rows stand under its switch, not under the Bars' Tabs.
+	{ page = PAGE, tab = L["Parts"], section = mine(L["Other tabs"]), controls = {
+		{ kind = "toggle", key = "guideWindow.otherTabNear", label = L["Other tab nearby"], new = "0.4.3",
+			help = L["When another open tab's next step is close, a card above the step names that tab. Click it to switch."],
+			search = "other tab, nearby, close, switch tab, tabs, alert, card",
+			children = {
+				{ kind = "slider", key = "guideWindow.otherTabRange", label = mine(L["Other tab: how close"]), min = 30, max = 400, step = 10,
+					format = function(v) return ns.FormatDistance(v) end,
+					help = mineHelp(L["How near another tab's next step must be for the card to show. It goes again a little further out."]),
+					search = "other tab, range, distance, how close, radius, yards, other guides" },
+				{ kind = "slider", key = "guideWindow.otherTabDetour", label = mine(L["Or on the way, up to"]), min = 0, max = 60, step = 5,
+					format = function(v) return v < 1 and L["Off"] or L["%d s"]:format(v) end,
+					help = mineHelp(L["Also show another tab's step further off when stopping there on your way to the arrow adds at most this many seconds. Counted along your route with your mount, or on foot with the switch below off. Off: only Other tab: how close counts."]),
+					search = "other tab, on the way, detour, seconds, route, other guides, merge, plan" },
+				{ kind = "toggle", key = "guideWindow.otherTabWayRoute", label = mine(L["On the way: count along your route"]),
+					help = mineHelp(L["Count On the way along Polestar's planned route: your mount, the real paths, flights and boats. Off: a straight line on foot, as Polestar counts a hand-in's detour."]),
+					disabled = function() return (tonumber(ns.Get("guideWindow.otherTabDetour")) or 0) < 1 end,
+					search = "other tab, on the way, route, mount, straight line, on foot, planner, detour" },
+				{ kind = "toggle", key = "guideWindow.otherTabSameZone", label = mine(L["Anywhere in your zone"]),
+					help = mineHelp(L["Also show another tab's step anywhere in the zone you are in, so you do it now instead of coming back for it. It says so before your guide takes you to another zone."]),
+					search = "other tab, same zone, this zone, before you leave, other guides, merge, plan, come back" },
+				{ kind = "slider", key = "guideWindow.otherTabTrip", label = mine(L["Stops on a long trip, up to"]), min = 0, max = 300, step = 10,
+					format = function(v) return v < 1 and L["Off"] or L["%d s"]:format(v) end,
+					help = mineHelp(L["When your guide sends you on a long trip (a minute and a half or more, flights and boats included), also show another tab's step that adds at most this many seconds to the trip. Off: no stops."]),
+					search = "other tab, trip, flight, stop, on the way, travel, other guides, merge, plan, route" },
+			} },
 	} },
 	-- The step card, split along its parent rows: its text, its spacing, the target bar.
 	{ page = PAGE, tab = L["Parts"], section = L["Step text"], controls = {

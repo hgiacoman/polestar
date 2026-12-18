@@ -330,7 +330,7 @@ test('pages and sections follow the player journey order', () => {
 	assert.ok(['Compact', 'Compact | Super compact'].includes(compact), `guidewindow Compact: ${compact}`);
 	assert.deepEqual(sectionsOf(out, 'guidewindow', 'Window'), ['Window', 'Behaviour', 'Show and hide', 'Position', 'Background']);
 	assert.deepEqual(sectionsOf(out, 'guidewindow', 'Parts'),
-		['Bars', 'Step text', 'Step spacing', 'Target bar', 'Step tips', 'Up next', 'Panels & cards', 'Still to do', 'Quest log notices', 'Progress & pace']);
+		['Bars', '|TInterface\\AddOns\\Polestar\\Media\\UI\\bolt:14:14:0:0:32:32:0:32:0:32:255:140:26|t Other tabs', 'Step text', 'Step spacing', 'Target bar', 'Step tips', 'Up next', 'Panels & cards', 'Still to do', 'Quest log notices', 'Progress & pace']);
 
 	assert.deepEqual(tabsOf(out, 'alerts'), ['All alerts', 'Rare alert', 'Heads-up card', 'Transport alert', 'Class quest card', 'Guide']);
 	assert.deepEqual(sectionsOf(out, 'alerts', 'Guide'), ["While you're here", 'Leveling']);

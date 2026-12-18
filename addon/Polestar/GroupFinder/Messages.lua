@@ -12,6 +12,9 @@
 --   goodbye  said in the party just before leaving a group formed through
 --            the finder: the party box's Goodbye & leave, the panel's Leave
 --            button, the key binding
+--   here     whispered by Ask in the Players here window (Here.lua; an
+--            addition of this local build): your quest, your zone, "reply
+--            yes and I'll invite you"
 -- The defaults are in English for every client (the other players may read
 -- any language); the player edits them freely. In a text:
 --   {quests}   the quests concerned, as the client's quest links when they
@@ -19,6 +22,7 @@
 --   {progress} the same quests, each followed by what is left of it, as
 --              counts: "[The Defias Brotherhood] 4/12 Defias Pillager slain",
 --              "(done)" once nothing is left
+--   {zone}     the zone you are in (this local build)
 -- Texts are kept without escape sequences; an empty text ("") turns the
 -- message off. They are settings (groupFinder.helloMsg, ...): Options'
 -- Group Finder page edits them, a reset puts the default back.
@@ -40,6 +44,7 @@ Messages.KINDS = {
 	ask = { text = "askMsg", on = "askOn" },
 	hello = { text = "helloMsg", on = "helloOn" },
 	goodbye = { text = "leaveMsg", on = "goodbyeOn" },
+	here = { text = "hereMsg", on = "hereOn" },
 }
 Messages.ORDER = { "announce", "invite", "ask", "hello", "goodbye" }
 
@@ -149,6 +154,10 @@ end
 function Messages.Fill(tpl, ids)
 	tpl = tostring(tpl or ""):gsub("|", "")
 	if tpl == "" then return "" end
+	if tpl:find("{zone}", 1, true) then
+		local zone = ns.ZoneText and ns.ZoneText() or ""
+		tpl = tpl:gsub("{zone}", function() return zone ~= "" and zone or "this zone" end)
+	end
 	for count = math.min(#(ids or {}), MAX_QUESTS), 0, -1 do
 		local text = tpl:gsub("{quests}", function() return list(ids, math.max(count, 1), false) end)
 		text = text:gsub("{progress}", function() return list(ids, math.max(count, 1), true) end)

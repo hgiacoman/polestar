@@ -224,6 +224,35 @@ local function overlaps(a, b)
 	return al < br and bl < ar and ab < bt and bb < at
 end
 
+-- For the Players here window (UI/Here.lua; this local build): the guide
+-- window the panel sits against, and the same rectangle tests.
+UI.ScreenRect, UI.Overlaps = screenRect, overlaps
+function UI.Host() return host end
+
+-- Polestar's target list (QoL/Buttons.lua: PolestarTargetRow1, 2, ...): the
+-- rows shown, as one rectangle in screen pixels, else nil. The panel and the
+-- Players here window keep off it (this local build: the panel opened over
+-- it, found in game, 2026-12-17).
+function UI.TargetRect()
+	local l, r, t, b
+	for i = 1, 40 do
+		local row = _G["PolestarTargetRow" .. i]
+		if not row then break end
+		if row:IsShown() then
+			local a, z, c, d = screenRect(row)
+			if a then l, r, t, b = math.min(l or a, a), math.max(r or z, z), math.max(t or c, c), math.min(b or d, d) end
+		end
+	end
+	return l, r, t, b
+end
+
+local function hitsTargets(f)
+	local l2, r2, t2, b2 = UI.TargetRect()
+	local l, r, t, b = screenRect(f)
+	if not (l and l2) then return false end
+	return l < r2 and l2 < r and b < t2 and b2 < t
+end
+
 -- Where the panel stands: where the player left it (panelPos), unless the
 -- guide window stands there now; else beside the guide window, on the side
 -- the screen has room for (worked out in screen pixels: right, else left,
@@ -242,13 +271,20 @@ local function placeFrame(f)
 	if beside then
 		local hs, us, fs = host:GetEffectiveScale(), UIParent:GetEffectiveScale(), f:GetEffectiveScale()
 		local need = (f:GetWidth() + 10) * fs
-		if UIParent:GetRight() * us - host:GetRight() * hs >= need then
-			f:SetPoint("TOPLEFT", host, "TOPRIGHT", 6, 0)
-		elseif host:GetLeft() * hs >= need then
-			f:SetPoint("TOPRIGHT", host, "TOPLEFT", -6, 0)
-		else
-			f:SetPoint("TOPLEFT", host, "BOTTOMLEFT", 0, -6)
+		-- The sides with room, in Polestar's order; this local build takes the
+		-- first that keeps off the target list, else Polestar's own first.
+		local spots = {}
+		if UIParent:GetRight() * us - host:GetRight() * hs >= need then spots[#spots + 1] = { "TOPLEFT", host, "TOPRIGHT", 6, 0 } end
+		if host:GetLeft() * hs >= need then spots[#spots + 1] = { "TOPRIGHT", host, "TOPLEFT", -6, 0 } end
+		spots[#spots + 1] = { "TOPLEFT", host, "BOTTOMLEFT", 0, -6 }
+		local pick = spots[1]
+		for _, spot in ipairs(spots) do
+			f:ClearAllPoints()
+			f:SetPoint(unpack(spot))
+			if not hitsTargets(f) then pick = spot break end
 		end
+		f:ClearAllPoints()
+		f:SetPoint(unpack(pick))
 		local left, top = f:GetLeft(), f:GetTop()
 		if left and top then
 			f:ClearAllPoints()
@@ -355,6 +391,15 @@ local function build()
 	-- The cog, left of the close button: Polestar's own glyph button, no frame.
 	widgets.gear = ns.P.Widgets.IconButton(panel, "gear", 20, L["Quick settings"], UI.ToggleSettings, 13)
 	widgets.gear:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -34, -8)
+	-- Players here (this local build, UI/Here.lua): the search icon, left of the cog.
+	widgets.here = ns.P.Widgets.IconButton(panel, "search", 20, ns.HereUI.MINE_ICON .. L["Players here"], function() ns.HereUI.Open() end, 13)
+	widgets.here:SetPoint("RIGHT", widgets.gear, "LEFT", -2, 0)
+	-- Clicked through a secure button: its macro sends the /who (UI/Here.lua).
+	widgets.hereSecure = ns.HereUI.SecureOver(widgets.here, ns.HereUI.SecureOpen, "PSGroupFinderHereWho")
+	widgets.here.psTipLines = {
+		L["Finds the players in your zone, nearest your level first, from the game's own Group Finder and /who, without the finder's channel. Each has Ask: one click whispers your quest and asks them to reply yes; a yes gets an invite."],
+		{ L["Added by your own Polestar build: not in the official Polestar."], 1, 0.55, 0.1 },
+	}
 
 	widgets.offText = (text("small", GameFontHighlightSmall, "LEFT"))
 	widgets.offText:SetWidth(WIDTH - 2 * PAD)
@@ -420,6 +465,7 @@ function UI.IsShown() return panel and panel:IsShown() or false end
 function UI.FoldButton() return widgets.fold end
 function UI.StopShown() return widgets.stop and widgets.stop:IsShown() or false end
 function UI.AnnounceButton() return widgets.announce end
+function UI.HereButton() return widgets.here end
 function UI.SearchButton() return widgets.search end
 function UI.ForQuest() return widgets.forQuest end
 function UI.Empty() return widgets.empty end

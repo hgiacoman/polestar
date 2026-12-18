@@ -1418,8 +1418,16 @@ local ZONE_TYPE = 3
 function Compat.GetUnitZone(unit)
 	local map = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit(unit)
 	if not map then return nil end
+	return Compat.GetMapZone(map)
+end
+
+-- The zone a map belongs to, as GetUnitZone climbs a unit's: the map itself
+-- for a zone or wider, else its parent past caves, towns and other micro maps
+-- (the other-tab card's same-zone rule, UI/OtherTab.lua).
+function Compat.GetMapZone(map)
+	if not map then return nil end
 	for _ = 1, 12 do
-		local info = C_Map.GetMapInfo and C_Map.GetMapInfo(map)
+		local info = C_Map and C_Map.GetMapInfo and C_Map.GetMapInfo(map)
 		if not info or (info.mapType or ZONE_TYPE) <= ZONE_TYPE or not info.parentMapID or info.parentMapID == 0 then break end
 		map = info.parentMapID
 	end
